@@ -1,9 +1,9 @@
 import os,json,urllib.request
 R=[i//4 for i in range(32)]
 F=[2*(i%4)+(i//4&1) for i in range(32)]
-A=[100+R[i]*8+4-abs(F[i]-3) for i in range(32)]
-W=[100+(7-R[i])*8+4-abs(F[i]-3) for i in range(32)]
-K=[175+3-abs(F[i]-3)+3-abs(R[i]-3) for i in range(32)]
+V=[0,0,2,4,7,11,16,0]
+A=[V[R[i]]+(3 if 2<=R[i]<=5 and 2<=F[i]<=5 else 0)-(F[i] in(0,7))+(8 if R[i]==0 and F[i] in(2,6) else 4 if R[i]==0 and F[i]==4 else 0) for i in range(32)]
+K=[3*(min(F[i],7-F[i])+min(R[i],7-R[i]))-6 for i in range(32)]
 SB=[[] for _ in range(32)];SW=[[] for _ in range(32)];SK=[[] for _ in range(32)]
 JB=[[] for _ in range(32)];JW=[[] for _ in range(32)];JK=[[] for _ in range(32)]
 for i in range(32):
@@ -54,38 +54,41 @@ def app(b,m,s):
  if p==1 and m[-1]//4==7 or p==-1 and m[-1]//4==0:p=2*s
  n[m[-1]]=p;return n
 def E(b):
- t=0
- for i,p in enumerate(b):
-  if p==1:t+=A[i]
-  elif p==-1:t-=W[i]
-  elif p==2:t+=K[i]
-  elif p==-2:t-=K[i]
- return t
+ m=0;p=0;n=0
+ for i,x in enumerate(b):
+  if x==1:m+=100;p+=A[i];n+=1
+  elif x==-1:m-=100;p-=A[31-i];n+=1
+  elif x==2:m+=130;p+=K[i];n+=1
+  elif x==-2:m-=130;p-=K[i];n+=1
+ return m+p+int(m*(24-n)/96)
 def S(b,s,d,a,be):
  N[0]+=1
  if N[0]>LIM:raise X
- k=(tuple(b),s,d);z=TT.get(k)
- if z is not None:return z[0]
+ k=(tuple(b),s,d);z=TT.get(k);tm=None
+ if z:
+  if z[0]==1:return z[1]
+  if z[0]==2 and z[1]>=be:return z[1]
+  if z[0]==3 and z[1]<=a:return z[1]
+  tm=z[2]
  mv=gen(b,s)
  if not mv:return -10000-d
  if d<=0:
   c=[m for m in mv if len(m)>2]
   if not c:return s*E(b)
   mv=c
- tm=z[1] if z else None
  o=[]
  if tm in mv:o.append(tm)
  for m in KI.get(d,()):
   if m in mv and m not in o:o.append(m)
  o+=sorted([m for m in mv if m not in o],key=lambda m:(-len(m),-(m[-1]//4 if s==1 else 7-m[-1]//4)))
- mv=o;bs=-99999;cut=0;bm=None
+ mv=o;bs=-99999;cut=0;bm=None;a0=a
  for m in mv:
   v=-S(app(b,m,s),-s,d-1,-be,-a)
   if v>bs:bs=v;bm=m
   if bs>a:a=bs
   if a>=be:
    cut=1;KI[d]=[m]+[x for x in KI.get(d,[]) if x!=m][:1];break
- if not cut:TT[k]=(bs,bm)
+ TT[k]=(2 if cut else 3 if bs<=a0 else 1,bs,bm)
  return bs
 def pi(x):
  r=int(x[1])-1;return r*4+(ord(x[0])-97-(r&1))//2
