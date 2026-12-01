@@ -1,63 +1,69 @@
 import os,json,urllib.request
 R=[i//4 for i in range(32)]
 F=[2*(i%4)+(i//4&1) for i in range(32)]
-ST=[[] for _ in range(32)]
-JM=[[] for _ in range(32)]
+A=[100+R[i]*8+4-abs(F[i]-3) for i in range(32)]
+W=[100+(7-R[i])*8+4-abs(F[i]-3) for i in range(32)]
+K=[175+3-abs(F[i]-3)+3-abs(R[i]-3) for i in range(32)]
+SB=[[] for _ in range(32)];SW=[[] for _ in range(32)];SK=[[] for _ in range(32)]
+JB=[[] for _ in range(32)];JW=[[] for _ in range(32)];JK=[[] for _ in range(32)]
 for i in range(32):
  for dr,df in((1,-1),(1,1),(-1,-1),(-1,1)):
   r,f=R[i]+dr,F[i]+df
   if 0<=r<8 and 0<=f<8:
-   j=r*4+(f-(r&1))//2;ST[i].append((j,dr))
+   j=r*4+(f-(r&1))//2
+   if dr==1:SB[i].append(j)
+   else:SW[i].append(j)
+   SK[i].append(j)
    r2,f2=r+dr,f+df
-   if 0<=r2<8 and 0<=f2<8: JM[i].append((j,r2*4+(f2-(r2&1))//2,dr))
-class A(Exception):pass
-N=[0];LIM=20000;TT={}
-def cap(b,s,i,p,path,out):
- for mid,land,dr in JM[i]:
-  if abs(p)==1 and dr!=s:continue
+   if 0<=r2<8 and 0<=f2<8:
+    l=r2*4+(f2-(r2&1))//2
+    if dr==1:JB[i].append((j,l))
+    else:JW[i].append((j,l))
+    JK[i].append((j,l))
+class X(Exception):pass
+N=[0];LIM=16000;TT={}
+def cap(b,s,i,p,path,out,tab):
+ for mid,land in tab[i]:
   if b[mid]*s<0 and b[land]==0:
    n=b[:];n[mid]=0;n[i]=0;n[land]=p
-   if abs(p)==1 and land//4==(7 if s==1 else 0):out.append(tuple(path+[land]));continue
-   k=len(out);cap(n,s,land,p,path+[land],out)
+   if p==1 and land//4==7 or p==-1 and land//4==0:out.append(tuple(path+[land]));continue
+   k=len(out);cap(n,s,land,p,path+[land],out,tab)
    if len(out)==k:out.append(tuple(path+[land]))
 def gen(b,s):
  c=[]
  for i,p in enumerate(b):
-  if p*s>0:cap(b,s,i,p,[i],c)
+  if p*s<=0:continue
+  if p==1:cap(b,s,i,p,[i],c,JB)
+  elif p==-1:cap(b,s,i,p,[i],c,JW)
+  else:cap(b,s,i,p,[i],c,JK)
  if c:return c
  q=[]
  for i,p in enumerate(b):
-  if p*s>0:
-   for j,dr in ST[i]:
-    if abs(p)==1 and dr!=s:continue
-    if b[j]==0:q.append((i,j))
+  if p*s<=0:continue
+  if p==1:t=SB[i]
+  elif p==-1:t=SW[i]
+  else:t=SK[i]
+  for j in t:
+   if b[j]==0:q.append((i,j))
  return q
 def app(b,m,s):
  n=b[:];p=n[m[0]];n[m[0]]=0
  for a,z in zip(m,m[1:]):
   if abs(R[a]-R[z])==2:
    r=(R[a]+R[z])//2;f=(F[a]+F[z])//2;n[r*4+(f-(r&1))//2]=0
- if abs(p)==1 and m[-1]//4==(7 if s==1 else 0):p=2*s
+ if p==1 and m[-1]//4==7 or p==-1 and m[-1]//4==0:p=2*s
  n[m[-1]]=p;return n
 def E(b):
  t=0
  for i,p in enumerate(b):
-  if p:
-   v=175 if abs(p)==2 else 100
-   if abs(p)==1:v+=(R[i] if p>0 else 7-R[i])*8+4-abs(F[i]-3)
-   else:v+=3-abs(F[i]-3)+3-abs(R[i]-3)
-   t+=v if p>0 else -v
+  if p==1:t+=A[i]
+  elif p==-1:t-=W[i]
+  elif p==2:t+=K[i]
+  elif p==-2:t-=K[i]
  return t
-def sc(b,m,s):
- v=0
- for a,z in zip(m,m[1:]):
-  if abs(R[a]-R[z])==2:
-   r=(R[a]+R[z])//2;f=(F[a]+F[z])//2;q=b[r*4+(f-(r&1))//2];v+=175 if abs(q)==2 else 100
- if abs(b[m[0]])==1 and m[-1]//4==(7 if s==1 else 0):v+=40
- return v
 def S(b,s,d,a,be):
  N[0]+=1
- if N[0]>LIM:raise A
+ if N[0]>LIM:raise X
  k=(tuple(b),s,d);v=TT.get(k)
  if v is not None:return v
  mv=gen(b,s)
@@ -66,7 +72,7 @@ def S(b,s,d,a,be):
   c=[m for m in mv if len(m)>2]
   if not c:return s*E(b)
   mv=c
- mv.sort(key=lambda m:-sc(b,m,s))
+ mv.sort(key=lambda m:(-len(m),-(m[-1]//4 if s==1 else 7-m[-1]//4)))
  bs=-99999
  for m in mv:
   v=-S(app(b,m,s),-s,d-1,-be,-a)
@@ -79,21 +85,22 @@ def pi(x):
 def sq(i):return chr(97+F[i])+str(R[i]+1)
 def choose(b,s,legal):
  ms=[tuple(pi(mv[k:k+2]) for k in range(0,len(mv),2)) for mv in legal]
- best=ms[0];TT.clear()
- for d in range(1,10):
-  N[0]=0
+ if len(ms)==1:return legal[0]
+ best=ms[0];TT.clear();N[0]=0
+ for d in range(1,9):
   try:
    cb=ms[0];cv=-99999
    for m in sorted(ms,key=lambda m:m!=best):
     v=-S(app(b,m,s),-s,d-1,-99999,99999)
     if v>cv:cv=v;cb=m
    best=cb
-  except A:break
+  except X:break
  return ''.join(sq(i) for i in best)
 def post(p,d):
  q=urllib.request.Request(os.environ['MAKEFUN_ENV_URL']+p,data=json.dumps(d).encode(),headers={'Content-Type':'application/json'})
  with urllib.request.urlopen(q) as r:return json.load(r)
 def main():
+ if 'MAKEFUN_ENV_URL' not in os.environ:return
  g=post('/game',{})
  while True:
   if g.get('status')=='done':break
