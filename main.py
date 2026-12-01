@@ -21,7 +21,7 @@ for i in range(32):
     else:JW[i].append((j,l))
     JK[i].append((j,l))
 class X(Exception):pass
-N=[0];LIM=16000;TT={}
+N=[0];LIM=24000;TT={};KI={}
 def cap(b,s,i,p,path,out,tab):
  for mid,land in tab[i]:
   if b[mid]*s<0 and b[land]==0:
@@ -64,30 +64,37 @@ def E(b):
 def S(b,s,d,a,be):
  N[0]+=1
  if N[0]>LIM:raise X
- k=(tuple(b),s,d);v=TT.get(k)
- if v is not None:return v
+ k=(tuple(b),s,d);z=TT.get(k)
+ if z is not None:return z[0]
  mv=gen(b,s)
  if not mv:return -10000-d
  if d<=0:
   c=[m for m in mv if len(m)>2]
   if not c:return s*E(b)
   mv=c
- mv.sort(key=lambda m:(-len(m),-(m[-1]//4 if s==1 else 7-m[-1]//4)))
- bs=-99999
+ tm=z[1] if z else None
+ o=[]
+ if tm in mv:o.append(tm)
+ for m in KI.get(d,()):
+  if m in mv and m not in o:o.append(m)
+ o+=sorted([m for m in mv if m not in o],key=lambda m:(-len(m),-(m[-1]//4 if s==1 else 7-m[-1]//4)))
+ mv=o;bs=-99999;cut=0;bm=None
  for m in mv:
   v=-S(app(b,m,s),-s,d-1,-be,-a)
-  if v>bs:bs=v
+  if v>bs:bs=v;bm=m
   if bs>a:a=bs
-  if a>=be:break
- TT[k]=bs;return bs
+  if a>=be:
+   cut=1;KI[d]=[m]+[x for x in KI.get(d,[]) if x!=m][:1];break
+ if not cut:TT[k]=(bs,bm)
+ return bs
 def pi(x):
  r=int(x[1])-1;return r*4+(ord(x[0])-97-(r&1))//2
 def sq(i):return chr(97+F[i])+str(R[i]+1)
 def choose(b,s,legal):
  ms=[tuple(pi(mv[k:k+2]) for k in range(0,len(mv),2)) for mv in legal]
  if len(ms)==1:return legal[0]
- best=ms[0];TT.clear();N[0]=0
- for d in range(1,9):
+ best=ms[0];TT.clear();KI.clear();N[0]=0
+ for d in range(1,10):
   try:
    cb=ms[0];cv=-99999
    for m in sorted(ms,key=lambda m:m!=best):
