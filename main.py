@@ -1,10 +1,11 @@
 import os,json,urllib.request
+U=os.environ.get('MAKEFUN_ENV_URL','')
 R=[i//4 for i in range(32)]
 F=[2*(i%4)+(i//4&1) for i in range(32)]
 V=[0,0,2,4,7,11,16,0]
-A=[V[R[i]]+(3 if 2<=R[i]<=5 and 2<=F[i]<=5 else 0)-(F[i] in(0,7))+(8 if R[i]==0 and F[i] in(2,6) else 4 if R[i]==0 and F[i]==4 else 0) for i in range(32)]
+A=[V[R[i]]+(3 if 2<=R[i]<=5 and 2<=F[i]<=5 else 0)-(F[i] in(0,7))+(4+4*(F[i] in(2,6)) if R[i]==0 and F[i] else 0) for i in range(32)]
 K=[3*(min(F[i],7-F[i])+min(R[i],7-R[i]))-6 for i in range(32)]
-SB=[[] for _ in range(32)];SW=[[] for _ in range(32)];SK=[[] for _ in range(32)]
+SB=[[] for _ in range(32)];SW=[[] for _ in range(32)]
 JB=[[] for _ in range(32)];JW=[[] for _ in range(32)];JK=[[] for _ in range(32)]
 for i in range(32):
  for dr,df in((1,-1),(1,1),(-1,-1),(-1,1)):
@@ -13,7 +14,6 @@ for i in range(32):
    j=r*4+(f-(r&1))//2
    if dr==1:SB[i].append(j)
    else:SW[i].append(j)
-   SK[i].append(j)
    r2,f2=r+dr,f+df
    if 0<=r2<8 and 0<=f2<8:
     l=r2*4+(f2-(r2&1))//2
@@ -26,7 +26,7 @@ def cap(b,s,i,p,path,out,tab):
  for mid,land in tab[i]:
   if b[mid]*s<0 and b[land]==0:
    n=b[:];n[mid]=0;n[i]=0;n[land]=p
-   if p==1 and land//4==7 or p==-1 and land//4==0:out.append(tuple(path+[land]));continue
+   if p*p==1 and land//4==(7 if p==1 else 0):out.append(tuple(path+[land]));continue
    k=len(out);cap(n,s,land,p,path+[land],out,tab)
    if len(out)==k:out.append(tuple(path+[land]))
 def gen(b,s):
@@ -42,7 +42,7 @@ def gen(b,s):
   if p*s<=0:continue
   if p==1:t=SB[i]
   elif p==-1:t=SW[i]
-  else:t=SK[i]
+  else:t=SB[i]+SW[i]
   for j in t:
    if b[j]==0:q.append((i,j))
  return q
@@ -51,7 +51,7 @@ def app(b,m,s):
  for a,z in zip(m,m[1:]):
   if abs(R[a]-R[z])==2:
    r=(R[a]+R[z])//2;f=(F[a]+F[z])//2;n[r*4+(f-(r&1))//2]=0
- if p==1 and m[-1]//4==7 or p==-1 and m[-1]//4==0:p=2*s
+ if p*p==1 and m[-1]//4==(7 if p==1 else 0):p=2*s
  n[m[-1]]=p;return n
 def E(b):
  m=0;p=0;n=0
@@ -60,7 +60,7 @@ def E(b):
   elif x==-1:m-=100;p-=A[31-i];n+=1
   elif x==2:m+=130;p+=K[i];n+=1
   elif x==-2:m-=130;p-=K[i];n+=1
- return m+p+int(m*(24-n)/96)
+ return m+p+m*(24-n)//96
 def S(b,s,d,a,be):
  N[0]+=1
  if N[0]>LIM:raise X
@@ -73,21 +73,21 @@ def S(b,s,d,a,be):
  mv=gen(b,s)
  if not mv:return -10000-d
  if d<=0:
-  c=[m for m in mv if len(m)>2]
+  c=[m for m in mv if abs(R[m[0]]-R[m[1]])==2]
   if not c:return s*E(b)
   mv=c
  o=[]
  if tm in mv:o.append(tm)
  for m in KI.get(d,()):
   if m in mv and m not in o:o.append(m)
- o+=sorted([m for m in mv if m not in o],key=lambda m:(-len(m),-(m[-1]//4 if s==1 else 7-m[-1]//4)))
+ o+=sorted([m for m in mv if m not in o],key=lambda m:(-len(m),-(m[-1]//4*s)))
  mv=o;bs=-99999;cut=0;bm=None;a0=a
  for m in mv:
   v=-S(app(b,m,s),-s,d-1,-be,-a)
   if v>bs:bs=v;bm=m
   if bs>a:a=bs
   if a>=be:
-   cut=1;KI[d]=[m]+[x for x in KI.get(d,[]) if x!=m][:1];break
+   cut=1;KI[d]=(m,)+KI.get(d,())[:1];break
  TT[k]=(2 if cut else 3 if bs<=a0 else 1,bs,bm)
  return bs
 def pi(x):
@@ -107,15 +107,21 @@ def choose(b,s,legal):
   except X:break
  return ''.join(sq(i) for i in best)
 def post(p,d):
- q=urllib.request.Request(os.environ['MAKEFUN_ENV_URL']+p,data=json.dumps(d).encode(),headers={'Content-Type':'application/json'})
- with urllib.request.urlopen(q) as r:return json.load(r)
+ q=urllib.request.Request(U+p,data=json.dumps(d).encode(),headers={'Content-Type':'application/json'})
+ for _ in range(3):
+  try:
+   with urllib.request.urlopen(q,timeout=9) as r:return json.load(r)
+  except:pass
+ raise X
 def main():
- if 'MAKEFUN_ENV_URL' not in os.environ:return
+ if not U:return
  g=post('/game',{})
  while True:
   if g.get('status')=='done':break
   if g.get('status')=='over':g=post('/game',{});continue
   b=[{'b':1,'B':2,'w':-1,'W':-2,'.':0}[c] for c in g['position'].split()[0]]
   s=1 if g['colour']=='black' else -1
-  g=post('/move',{'game':g['game'],'move':choose(b,s,g['legal_moves'])})
+  try:m=choose(b,s,g['legal_moves'])
+  except:m=g['legal_moves'][0]
+  g=post('/move',{'game':g['game'],'move':m})
 if __name__=='__main__':main()
